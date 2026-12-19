@@ -37,14 +37,25 @@ export const PDF_PAGES_PER_ROW = 10;
 export const PDF_PAGE_GAP = 40;
 
 /** page size in scene units (CSS pixels at 100% zoom) */
-export type PdfPageSize = { width: number; height: number; rotation?: number; view?: number[]; transform?: number[] };
+export type PdfPageSize = {
+  width: number;
+  height: number;
+  rotation?: number;
+  view?: number[];
+  transform?: number[];
+};
 
 export type PdfDocument = {
   pages: readonly PdfPageSize[];
   /** rasterizes the page (0-based) into an image file */
   renderPage: (
     pageIndex: number,
-    opts: { maxWidthOrHeight: number; ownerDocument: Document; quality?: number; signal?: AbortSignal },
+    opts: {
+      maxWidthOrHeight: number;
+      ownerDocument: Document;
+      quality?: number;
+      signal?: AbortSignal;
+    },
   ) => Promise<File>;
   destroy: () => Promise<void>;
 };
@@ -202,7 +213,10 @@ const encodePage = async (canvas: HTMLCanvasElement) => {
  *
  * @throws pdf.js errors (e.g. `PasswordException`, `InvalidPDFException`)
  */
-export const openPdf = async (file: Blob, options?: {resourcesUrl: string; signal: AbortSignal}): Promise<PdfDocument> => {
+export const openPdf = async (
+  file: Blob,
+  options?: { resourcesUrl: string; signal: AbortSignal },
+): Promise<PdfDocument> => {
   const pdfjs = await loadPdfjs();
 
   let worker: Worker | null = null;
@@ -220,7 +234,9 @@ export const openPdf = async (file: Blob, options?: {resourcesUrl: string; signa
 
   // optional resources pdf.js fetches only when a PDF needs them (CJK cmaps,
   // non-embedded standard fonts, JPEG 2000/JBIG2 decoders, ICC profiles)
-  const resourcesUrl = options?.resourcesUrl ?? `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjs.version}`;
+  const resourcesUrl =
+    options?.resourcesUrl ??
+    `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjs.version}`;
 
   let loadingTask: PDFDocumentLoadingTask | null = null;
 
@@ -257,8 +273,16 @@ export const openPdf = async (file: Blob, options?: {resourcesUrl: string; signa
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       options?.signal.throwIfAborted();
       const page = await pdf.getPage(pageNumber);
-      const { width, height, transform } = page.getViewport({ scale: PDF_TO_CSS_UNITS });
-      pages.push({ width, height, transform, rotation: page.rotate, view: page.view });
+      const { width, height, transform } = page.getViewport({
+        scale: PDF_TO_CSS_UNITS,
+      });
+      pages.push({
+        width,
+        height,
+        transform,
+        rotation: page.rotate,
+        view: page.view,
+      });
     }
 
     const renderPage: PdfDocument["renderPage"] = async (
@@ -271,10 +295,7 @@ export const openPdf = async (file: Blob, options?: {resourcesUrl: string; signa
         const { width, height } = pages[pageIndex];
         const scale =
           PDF_TO_CSS_UNITS *
-          Math.min(
-            quality,
-            maxWidthOrHeight / Math.max(width, height),
-          );
+          Math.min(quality, maxWidthOrHeight / Math.max(width, height));
         const viewport = page.getViewport({ scale });
 
         canvas.width = Math.max(1, Math.floor(viewport.width));
