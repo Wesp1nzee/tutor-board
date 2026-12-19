@@ -10745,6 +10745,13 @@ class App extends React.Component<AppProps, AppState> {
     sceneX: number,
     sceneY: number,
   ) => {
+    if (this.props.onPdfImport) {
+      if (this.state.activeTool.type === "image") {
+        this.setActiveTool({ type: this.state.preferredSelectionTool.type });
+      }
+      this.props.onPdfImport(pdfFiles, sceneX, sceneY);
+      return;
+    }
     this.cursor.set("wait");
 
     const documents: PdfDocument[] = [];

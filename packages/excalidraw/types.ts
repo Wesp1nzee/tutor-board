@@ -888,6 +888,7 @@ export interface ExcalidrawProps {
     button: "down" | "up";
     pointersMap: Gesture["pointers"];
   }) => void;
+  onPdfImport?: (files: File[], x: number, y: number) => void;
   onPaste?: (
     data: ClipboardData,
     event: ClipboardEvent | null,

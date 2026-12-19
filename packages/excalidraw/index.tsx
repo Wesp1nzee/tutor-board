@@ -236,6 +236,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           name={name}
           renderCustomStats={renderCustomStats}
           UIOptions={UIOptions}
+          onPdfImport={props.onPdfImport}
           onPaste={onPaste}
           detectScroll={detectScroll}
           handleKeyboardGlobally={handleKeyboardGlobally}

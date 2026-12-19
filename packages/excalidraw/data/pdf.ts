@@ -37,14 +37,14 @@ export const PDF_PAGES_PER_ROW = 10;
 export const PDF_PAGE_GAP = 40;
 
 /** page size in scene units (CSS pixels at 100% zoom) */
-export type PdfPageSize = { width: number; height: number };
+export type PdfPageSize = { width: number; height: number; rotation?: number; view?: number[]; transform?: number[] };
 
 export type PdfDocument = {
   pages: readonly PdfPageSize[];
   /** rasterizes the page (0-based) into an image file */
   renderPage: (
     pageIndex: number,
-    opts: { maxWidthOrHeight: number; ownerDocument: Document },
+    opts: { maxWidthOrHeight: number; ownerDocument: Document; quality?: number; signal?: AbortSignal },
   ) => Promise<File>;
   destroy: () => Promise<void>;
 };
@@ -202,7 +202,7 @@ const encodePage = async (canvas: HTMLCanvasElement) => {
  *
  * @throws pdf.js errors (e.g. `PasswordException`, `InvalidPDFException`)
  */
-export const openPdf = async (file: Blob): Promise<PdfDocument> => {
+export const openPdf = async (file: Blob, options?: {resourcesUrl: string; signal: AbortSignal}): Promise<PdfDocument> => {
   const pdfjs = await loadPdfjs();
 
   let worker: Worker | null = null;
@@ -220,7 +220,7 @@ export const openPdf = async (file: Blob): Promise<PdfDocument> => {
 
   // optional resources pdf.js fetches only when a PDF needs them (CJK cmaps,
   // non-embedded standard fonts, JPEG 2000/JBIG2 decoders, ICC profiles)
-  const resourcesUrl = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjs.version}`;
+  const resourcesUrl = options?.resourcesUrl ?? `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjs.version}`;
 
   let loadingTask: PDFDocumentLoadingTask | null = null;
 
@@ -234,6 +234,7 @@ export const openPdf = async (file: Blob): Promise<PdfDocument> => {
   };
 
   try {
+    options?.signal.throwIfAborted();
     loadingTask = pdfjs.getDocument({
       data: new Uint8Array(await blobToArrayBuffer(file)),
       worker: pdfWorker,
@@ -248,17 +249,21 @@ export const openPdf = async (file: Blob): Promise<PdfDocument> => {
     });
 
     const pdf = await loadingTask.promise;
+    if (options && pdf.numPages > 3000) {
+      throw new Error("Слишком большой документ. Допускается до 3000 страниц.");
+    }
 
     const pages: PdfPageSize[] = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      options?.signal.throwIfAborted();
       const page = await pdf.getPage(pageNumber);
-      const { width, height } = page.getViewport({ scale: PDF_TO_CSS_UNITS });
-      pages.push({ width, height });
+      const { width, height, transform } = page.getViewport({ scale: PDF_TO_CSS_UNITS });
+      pages.push({ width, height, transform, rotation: page.rotate, view: page.view });
     }
 
     const renderPage: PdfDocument["renderPage"] = async (
       pageIndex,
-      { maxWidthOrHeight, ownerDocument },
+      { maxWidthOrHeight, ownerDocument, quality = PDF_RENDER_SCALE, signal },
     ) => {
       const page = await pdf.getPage(pageIndex + 1);
       const canvas = ownerDocument.createElement("canvas");
@@ -267,7 +272,7 @@ export const openPdf = async (file: Blob): Promise<PdfDocument> => {
         const scale =
           PDF_TO_CSS_UNITS *
           Math.min(
-            PDF_RENDER_SCALE,
+            quality,
             maxWidthOrHeight / Math.max(width, height),
           );
         const viewport = page.getViewport({ scale });
@@ -275,7 +280,15 @@ export const openPdf = async (file: Blob): Promise<PdfDocument> => {
         canvas.width = Math.max(1, Math.floor(viewport.width));
         canvas.height = Math.max(1, Math.floor(viewport.height));
 
-        await page.render({ canvas, viewport }).promise;
+        signal?.throwIfAborted();
+        const render = page.render({ canvas, viewport });
+        const cancel = () => render.cancel();
+        signal?.addEventListener("abort", cancel);
+        try {
+          await render.promise;
+        } finally {
+          signal?.removeEventListener("abort", cancel);
+        }
 
         const context = canvas.getContext("2d");
         if (context) {

@@ -31,6 +31,7 @@
     "jsdom": "22.1.0",
     "lint-staged": "12.3.7",
     "pepjs": "0.5.3",
+    "playwright": "1.56.1",
     "prettier": "2.6.2",
     "rewire": "6.0.0",
     "rimraf": "^5.0.0",
@@ -88,9 +89,19 @@
     "release:latest": "node scripts/release.js --tag=latest",
     "rm:build": "rimraf --glob excalidraw-app/build excalidraw-app/dist excalidraw-app/dev-dist packages/*/dist packages/*/build examples/*/build examples/*/dist",
     "rm:node_modules": "rimraf --glob node_modules excalidraw-app/node_modules packages/*/node_modules",
-    "clean-install": "yarn rm:node_modules && yarn install"
+    "clean-install": "yarn rm:node_modules && yarn install",
+    "tutor:dev": "vite tutor",
+    "tutor:build": "vite build tutor",
+    "tutor:test": "vitest run tutor packages/excalidraw/tests/pdf.test.tsx",
+    "tutor:lint": "eslint --max-warnings=0 tutor --ext .ts,.tsx"
   },
   "resolutions": {
     "strip-ansi": "6.0.1"
+  },
+  "dependencies": {
+    "fflate": "0.8.2",
+    "idb-keyval": "6.0.3",
+    "lucide-react": "0.468.0",
+    "pdf-lib": "1.17.1"
   }
 }

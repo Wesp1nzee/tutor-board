@@ -1,0 +1,47 @@
+import {useRef,useState} from "react";
+import {createRoot} from "react-dom/client";
+import {FileUp,Images,PenLine,Plus,Download,PanelRight,Archive} from "lucide-react";
+import {Excalidraw} from "@excalidraw/excalidraw";
+
+import {Import} from "./Import";
+
+import "./style.css";
+
+import type {Editor} from "./model";
+
+const root=document.getElementById("root")!;
+const doc=root.ownerDocument;
+function Board(){
+ const [api,init]=useState<Editor>();
+ const [jobs,queue]=useState<{file:File;x:number;y:number}[]>([]);
+ const [empty,setEmpty]=useState(true);
+ const input=useRef<HTMLInputElement>(null);
+ const pick=()=>input.current?.click();
+ const enqueue=(files:File[],x:number,y:number)=>queue(list=>[...list,...files.map(file=>({file,x,y}))]);
+ return <>
+ <header className="tb tb-bar">
+ <div className="tb-brand"><img src="/mark.svg" alt=""/>Tutor Board</div>
+ <div className="tb-actions">
+ <button onClick={pick} title="Импорт PDF"><FileUp/><span>Импорт PDF</span></button>
+ </div>
+ <input ref={input} hidden type="file" accept=".pdf,application/pdf" multiple onChange={e=>{
+ if(!api)return;
+ const s=api.getAppState();
+ enqueue(Array.from(e.target.files||[]),s.width/(2*s.zoom.value)-s.scrollX,s.height/(2*s.zoom.value)-s.scrollY);
+ e.target.value="";
+ }}/>
+ </header>
+ <main>
+ <Excalidraw langCode="ru-RU" onInitialize={init} initialData={{appState:{viewBackgroundColor:"#f8f9fc"}}} onPdfImport={enqueue} onChange={(els,s)=>setEmpty(!els.length&&!s.openSidebar&&s.activeTool.type==="selection")}/>
+ {empty&&<section className="tb tb-welcome">
+ <div className="tb-sketch"><img src="/mark.svg" alt=""/></div>
+ <h1>С чего начнём урок?</h1>
+ <p>Перетащите PDF на доску или выберите файл</p>
+ <div className="tb-row"><button className="primary" onClick={pick}><FileUp/>Импорт PDF</button></div>
+ <div className="tb-hints"><span><PenLine/> Ручка <kbd>P</kbd></span><span><Images/> Скриншот <kbd>Ctrl V</kbd></span></div>
+ </section>}
+ </main>
+ {jobs.length>0&&api&&<Import key={jobs.length} api={api} doc={doc} job={jobs[0]} close={()=>queue(list=>list.slice(1))}/>}
+ </>;
+}
+createRoot(root).render(<Board/>);
