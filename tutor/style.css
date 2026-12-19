@@ -73,3 +73,11 @@ dialog.tb::backdrop{background:#17173357}
 .tb-grid div,.tb-grid img{width:100%;height:130px;object-fit:contain}
 .tb-grid span{display:flex;align-items:center;gap:4px}
 .tb-grid svg{width:12px}
+.tb button.tb-status{font-size:12px;color:#88621d;max-width:230px;white-space:normal;text-align:left;padding:4px;line-height:1.2}
+.tb-status:before{content:"";width:7px;height:7px;border-radius:100%;background:#eda742;flex:none}
+.tb button.tb-status.ok{color:#626c7c}
+.tb-status.ok:before{background:#33ab7d}
+.tb button.tb-status.bad{color:#b52432}
+.tb-status.bad:before{background:#b52432}
+.tb-failure{margin:20vh auto;max-width:460px;padding:24px}
+@media(min-width:851px) and (max-width:1000px){.tb-bar .tb-actions button{padding:7px}}

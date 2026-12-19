@@ -28,3 +28,7 @@ html
 meta*.json
 .claude
 /tutor/public/pdf/
+
+/.runtime/
+/release/
+/test-results/
