@@ -11,10 +11,11 @@ export const launch = () =>
   });
 export const issues = [];
 export async function fresh(browser) {
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     viewport: { width: 1440, height: 940 },
     serviceWorkers: "block",
   });
+  const page = await context.newPage();
   page.setDefaultTimeout(20000);
   page.on("pageerror", (err) => issues.push(err.message));
   page.on("console", (msg) => {

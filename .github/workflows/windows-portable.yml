@@ -38,6 +38,8 @@ jobs:
             if ($LASTEXITCODE) { exit 1 }
             node qa/lesson.mjs
             if ($LASTEXITCODE) { throw 'Lesson failed' }
+            node qa/options.mjs
+            if ($LASTEXITCODE) { throw 'Lesson failed' }
           } finally {
             & "$board/Stop.bat"
             if ($LASTEXITCODE) { throw 'Stop failed' }
