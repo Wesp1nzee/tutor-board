@@ -51,3 +51,12 @@ export function viewport(area:Area,width:number,height:number,mode:"fit"|"width"
   const value=Math.max(.1,scale);
   return {value,scrollX:(width/value-area.width)/2-area.x,scrollY:mode==="width"?85/value-area.y:(height/value-area.height)/2-area.y+14/value};
 }
+
+// PDF.js maps PDF points to top-left scene coordinates. The output form
+// uses bottom-left coordinates and one PDF point per 4/3 scene units.
+export function formMatrix(source:PdfPageSize,area:Area):[number,number,number,number,number,number]{
+ if(source.transform?.length!==6)throw new Error("Нет матрицы PDF");
+ const [a,b,c,d,e,f]=source.transform;
+ const x=.75*area.width/source.width,y=.75*area.height/source.height;
+ return [a*x,-b*y,c*x,-d*y,e*x,(source.height-f)*y];
+}

@@ -1,3 +1,4 @@
+import type {ExcalidrawElement} from "@excalidraw/element/types";
 import {memo,useEffect,useRef,useState} from "react";
 import {ChevronsLeft,ChevronLeft,ChevronRight,ChevronsRight,Maximize,MoveHorizontal,LocateFixed,Lock,Unlock,Trash2,Copy} from "lucide-react";
 import {CaptureUpdateAction,newElementWith} from "@excalidraw/element";
@@ -37,11 +38,11 @@ export function usePages(api?:Editor){
 
 function edit(api:Editor,target:Page,action:"toggle"|"all"|"remove"|"copy"){
  if(action==="remove"&&!confirm("Удалить фон страницы? Записи останутся на доске."))return;
- const elements=api.getSceneElementsIncludingDeleted().map(el=>{
+ const elements:ExcalidrawElement[]=api.getSceneElementsIncludingDeleted().map(el=>{
    if(!isPage(el))return el;
    if(action==="all")return newElementWith(el,{locked:true});
    if(el.id!==target.id)return el;
-   if(action==="remove")return newElementWith(el,{isDeleted:true});
+   if(action==="remove")return newElementWith<ExcalidrawElement>(el,{isDeleted:true});
    if(action==="toggle")return newElementWith(el,{locked:!el.locked});
    return el;
  });
