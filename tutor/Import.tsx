@@ -54,7 +54,7 @@ export function Import({api,job,close,doc}:{api:Editor;job:Job;close:()=>void;do
    queue=queue.then(async()=>{
     if(!urls.has(el)||controller.signal.aborted) return;
     const blob=await pdf.renderPage(n-1,{ownerDocument:doc,maxWidthOrHeight:size,signal:controller.signal});
-    if(!urls.has(el)||controller.signal.aborted)return;
+    if(!urls.has(el)||controller.signal.aborted||urls.get(el))return;
     const src=URL.createObjectURL(blob);
     urls.set(el,src);
     if(preview) setZoom(src);else el.src=src;
@@ -126,7 +126,11 @@ export function Import({api,job,close,doc}:{api:Editor;job:Job;close:()=>void;do
  <button className="tb-link" title="Увеличить" onClick={()=>{setZoom("");setPreview(i+1);}}>Просмотр · {i+1}</button></div>)}</div>
  <div className="tb-fields">
  <div className="tb-row"><b>Страницы</b><button className="tb-link" onClick={()=>setRange("1-"+total)}>Все</button><button className="tb-link" onClick={()=>setRange("")}>Сбросить</button></div>
- <input aria-label="Страницы" placeholder="1-5, 8, 12-15" value={range} onChange={e=>setRange(e.target.value)}/>
+ <input aria-label="Страницы" placeholder="1-5, 8, 12-15" value={range} onChange={e=>{
+ setRange(e.target.value);
+ const n=Number(e.target.value.match(/^\s*(\d+)/)?.[1]);
+ if(n>0&&n<=total)thumbnails.current?.querySelector(`img[data-n="${n}"]`)?.scrollIntoView({block:"nearest"});
+ }}/>
  <small>Клик — выбор, Shift — диапазон</small>
  <label>Расположение<select value={opts.layout} onChange={e=>setOpts({...opts,layout:e.target.value})}><option value="vertical">Вертикально</option><option value="horizontal">Горизонтально</option><option value="grid">Сетка</option></select></label>
  <div className="tb-row"><label>Отступ<input type="number" min={0} max={5000} value={opts.gap} onChange={e=>setOpts({...opts,gap:+e.target.value})}/></label>

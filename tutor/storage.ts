@@ -35,12 +35,12 @@ export async function readBoard(key="current"):Promise<BoardData>{
 export function snapshot(api:Editor):RecordV1{
  return {version:1,elements:api.getSceneElements(),appState:clearAppStateForLocalStorage(api.getAppState())};
 }
-export const pairs=(scene:RecordV1,files:BinaryFiles,stored=new Map<string,BinaryFileData>())=>{
+export const pairs=(scene:RecordV1,files:BinaryFiles,stored=new WeakSet<BinaryFileData>())=>{
  const entries:[string,unknown][]=[];
  for(const id of ids(scene).images){
   const file=files[id];
   if(!file)throw new Error("Ожидание изображения. Доска пока не сохранена.");
-  if(stored.get(id)?.dataURL!==file.dataURL)entries.push(["image:"+id,file]);
+  if(!stored.has(file))entries.push(["image:"+id,file]);
  }
  entries.push(["current",scene]);
  return entries;
@@ -48,7 +48,7 @@ export const pairs=(scene:RecordV1,files:BinaryFiles,stored=new Map<string,Binar
 
 export function autosave(api:Editor,initial:BoardData,doc:Document,status:(v:string)=>void){
  const win=doc.defaultView!;
- const stored=new Map(Object.entries(initial.files));
+ const stored=new WeakSet(Object.values(initial.files));
  let dirty=false,writing=false,paused=false,timer=0,last="",since=0;
  const flush=async()=>{
   if(writing||!dirty||paused)return;
@@ -58,7 +58,7 @@ export function autosave(api:Editor,initial:BoardData,doc:Document,status:(v:str
    const entries=pairs(scene,files,stored);
    // One transaction keeps each scene and its referenced files consistent.
    await setMany(entries,db);
-   for(const id of ids(scene).images)stored.set(id,files[id]);
+   for(const id of ids(scene).images)stored.add(files[id]);
    writing=false;
    if(dirty)void flush();
    else status("Сохранено");
@@ -67,7 +67,7 @@ export function autosave(api:Editor,initial:BoardData,doc:Document,status:(v:str
  const track=()=>{
   if(paused)return;
   const s=api.getAppState();
-  const key=[hashElementsVersion(api.getSceneElements()),s.scrollX,s.scrollY,s.zoom.value,s.viewBackgroundColor,s.openSidebar?.name,s.theme,s.currentItemStrokeColor,s.currentItemStrokeWidth,s.gridModeEnabled,s.penMode].join("|");
+  const key=[hashElementsVersion(api.getSceneElements()),s.scrollX,s.scrollY,s.zoom.value,s.viewBackgroundColor,s.openSidebar?.name,s.theme,s.currentItemStrokeColor,s.currentItemStrokeWidthKey,s.gridModeEnabled,s.penMode].join("|");
   if(last===key)return;
   last=key;
   if(!dirty){since=Date.now();status("Сохранение…");}
