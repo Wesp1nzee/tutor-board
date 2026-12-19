@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Download, FolderOpen, History } from "lucide-react";
-import { get, setMany } from "idb-keyval";
+import { get } from "idb-keyval";
 import {
   restoreElements,
   restoreAppState,
@@ -21,10 +21,19 @@ async function archive(api: Editor) {
   const files = api.getFiles();
   const data: Archive = { "scene.json": strToU8(JSON.stringify(scene)) };
   const { pdfs, images } = ids(scene);
+  let size = data["scene.json"].length;
+  const check = (length: number) => {
+    size += length;
+    if (size > limit) {
+      throw new Error("Копия превышает 384 МБ. Сохраните сцену отдельно.");
+    }
+  };
+  check(0);
   for (const id of images) {
     if (!files[id]) {
       throw new Error("Не все изображения доступны.");
     }
+    check(files[id].dataURL.length);
     data[`images/${id}`] = strToU8(JSON.stringify(files[id]));
   }
   for (const id of pdfs) {
@@ -34,15 +43,12 @@ async function archive(api: Editor) {
         "Нет исходного PDF. Сохраните сцену в формате .excalidraw.",
       );
     }
+    check(pdf.size);
     data[`pdf/${id}`] = new Uint8Array(await pdf.arrayBuffer());
   }
   const hashes: Record<string, string> = {};
-  let size = 0;
+
   for (const [key, value] of Object.entries(data)) {
-    size += value.length;
-    if (size > limit) {
-      throw new Error("Копия превышает 384 МБ. Сохраните сцену отдельно.");
-    }
     hashes[key] = await digest(new Blob([new Uint8Array(value)]));
   }
   data["manifest.json"] = strToU8(JSON.stringify({ version: 1, hashes }));
@@ -50,7 +56,7 @@ async function archive(api: Editor) {
     type: "application/zip",
   });
 }
-async function unpack(input: File) {
+async function unpack(input: File, doc: Document) {
   const { unzipSync, strFromU8 } = await import("fflate");
   const invalid = new Error(
     "Повреждённая или несовместимая копия. Текущая доска не изменена.",
@@ -73,7 +79,11 @@ async function unpack(input: File) {
     },
   });
   const manifest = JSON.parse(strFromU8(data["manifest.json"]));
-  if (manifest.version !== 1) {
+  if (
+    manifest.version !== 1 ||
+    !manifest.hashes ||
+    Object.keys(manifest.hashes).some((k) => !Object.hasOwn(data, k))
+  ) {
     throw invalid;
   }
   for (const [key, value] of Object.entries(data)) {
@@ -92,7 +102,10 @@ async function unpack(input: File) {
     scene.elements.some(
       (el) =>
         !el ||
+        typeof el.id !== "string" ||
         !el.id ||
+        (el.type === "image" &&
+          (!el.fileId || typeof el.fileId !== "string")) ||
         ![el.x, el.y, el.width, el.height].every(Number.isFinite),
     )
   ) {
@@ -111,11 +124,13 @@ async function unpack(input: File) {
     const file = JSON.parse(strFromU8(data[`images/${id}`]));
     if (
       file.id !== id ||
-      !/^data:image\/(png|jpeg|webp|gif|svg\+xml|avif)[;,]/.test(file.dataURL)
+      !/^data:image\/(png|jpeg|webp|gif|svg\+xml|avif|bmp|x-icon|jfif)[;,]/.test(
+        file.dataURL,
+      )
     ) {
       throw invalid;
     }
-    const img = new Image();
+    const img = doc.createElement("img");
     img.src = file.dataURL;
     await img.decode();
     entries.push([`image:${id}`, file]);
@@ -139,12 +154,12 @@ export function Backup({
   api,
   doc,
   close,
-  stop,
+  replace,
 }: {
   api: Editor;
   doc: Document;
   close: () => void;
-  stop: () => void;
+  replace: (entries: [string, unknown][]) => Promise<void>;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, working] = useState(false);
@@ -166,7 +181,7 @@ export function Backup({
         throw new Error("Предыдущей доски пока нет.");
       }
       const candidate = input
-        ? await unpack(input)
+        ? await unpack(input, doc)
         : { scene: await readBoard("previous"), entries: [] };
       if (
         !doc.defaultView!.confirm(
@@ -178,16 +193,12 @@ export function Backup({
       const before = snapshot(api);
       const writes = pairs(before, api.getFiles()).slice(0, -1);
       const { version, elements, appState } = candidate.scene;
-      await setMany(
-        [
-          ...writes,
-          ...candidate.entries,
-          ["previous", before],
-          ["current", { version, elements, appState }],
-        ],
-        db,
-      );
-      stop();
+      await replace([
+        ...writes,
+        ...candidate.entries,
+        ["previous", before],
+        ["current", { version, elements, appState }],
+      ]);
       doc.location.reload();
     } catch (e) {
       warn(message(e));

@@ -49,6 +49,13 @@ function Board({ initial }: { initial: BoardData }) {
     </button>
   );
   const [jobs, queue] = useState<{ file: File; x: number; y: number }[]>([]);
+  useEffect(() => {
+    if (api && !modal && !jobs.length) {
+      root
+        .querySelector<HTMLElement>(".excalidraw")
+        ?.focus({ preventScroll: true });
+    }
+  }, [api, modal, jobs.length]);
   const [empty, setEmpty] = useState(true);
   const input = useRef<HTMLInputElement>(null);
   const pick = () => input.current?.click();
@@ -123,6 +130,7 @@ function Board({ initial }: { initial: BoardData }) {
       </header>
       <main>
         <Excalidraw
+          autoFocus
           aiEnabled={false}
           validateEmbeddable={false}
           handleKeyboardGlobally
@@ -180,7 +188,7 @@ function Board({ initial }: { initial: BoardData }) {
         <Backup
           doc={doc}
           api={api}
-          stop={() => saving.current?.stop()}
+          replace={(entries) => saving.current!.replace(entries)}
           close={() => open("")}
         />
       )}

@@ -13,7 +13,7 @@ import type { BinaryFileData } from "@excalidraw/excalidraw/types";
 
 import { Dialog, Progress } from "./Dialog";
 import { defaults, parsePages, pixels, ranges } from "./model";
-import { binary, storePdf, message } from "./files";
+import { binary, digest, storePdf, message } from "./files";
 import { addPages, allPages, makePage } from "./pages";
 
 import type { Editor, Page, Settings } from "./model";
@@ -195,6 +195,10 @@ export function Import({
     }
     anchor.current = n;
   };
+  const cancel = () => {
+    abort.abort();
+    close();
+  };
   const run = async () => {
     if (!pdf || issue || progress) {
       return;
@@ -230,7 +234,7 @@ export function Import({
       const files: BinaryFileData[] = [];
       const pages: Page[] = [];
       const importId = crypto.randomUUID();
-      const originalId = await storePdf(file);
+      const originalId = await digest(file);
       let bytes = 0;
       for (const [i, n] of selected.entries()) {
         signal.throwIfAborted();
@@ -266,6 +270,8 @@ export function Import({
         );
       }
       signal.throwIfAborted();
+      await storePdf(file, originalId, signal);
+      signal.throwIfAborted();
       try {
         localStorage.setItem("layout", JSON.stringify(opts));
       } catch {
@@ -281,14 +287,14 @@ export function Import({
     }
   };
   return (
-    <Dialog wide title="Импорт PDF" close={close}>
+    <Dialog wide title="Импорт PDF" close={cancel}>
       <div className="tb-row tb-filename">
         <FileText />
         <b>{file.name}</b> {(file.size / 1048576).toFixed(2)} МБ{" "}
         {pdf && ` · Страниц: ${total}`}
       </div>
       {pdf && (
-        <div className="tb-split">
+        <div className="tb-split" inert={!!progress}>
           <div className="tb-thumbs" ref={thumbnails}>
             {pdf.pages.map((_, i) => (
               <div key={i}>
@@ -407,7 +413,7 @@ export function Import({
         ) : (
           <span>Выбрано: {selected.length}</span>
         )}
-        <button onClick={close}>Отмена</button>
+        <button onClick={cancel}>Отмена</button>
         <button
           className="primary"
           disabled={!pdf || !!issue || !!progress}

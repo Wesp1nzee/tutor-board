@@ -251,8 +251,11 @@ export const openPdf = async (
 
   try {
     options?.signal.throwIfAborted();
+    const data = new Uint8Array(await blobToArrayBuffer(file));
+    options?.signal.throwIfAborted();
     loadingTask = pdfjs.getDocument({
-      data: new Uint8Array(await blobToArrayBuffer(file)),
+      data,
+      canvasMaxAreaInBytes: options ? 64 * 1024 * 1024 : -1,
       worker: pdfWorker,
       // PDFs are untrusted input
       isEvalSupported: false,

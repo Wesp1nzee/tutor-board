@@ -14,16 +14,15 @@ export async function digest(file: Blob) {
     n.toString(16).padStart(2, "0"),
   ).join("");
 }
-export async function storePdf(file: File) {
-  const id = await digest(file);
+export async function storePdf(file: File, id: string, signal: AbortSignal) {
   if (!(await original(id))) {
     const { usage = 0, quota = Infinity } = await navigator.storage.estimate();
     if (quota - usage < file.size) {
       throw new DOMException("Мало места", "QuotaExceededError");
     }
+    signal.throwIfAborted();
     await set(`pdf:${id}`, new Blob([file], { type: "application/pdf" }), db);
   }
-  return id;
 }
 export async function binary(file: File): Promise<BinaryFileData> {
   return {
@@ -34,7 +33,7 @@ export async function binary(file: File): Promise<BinaryFileData> {
   };
 }
 export function message(e: unknown) {
-  if (e instanceof Error) {
+  if (e instanceof Error || e instanceof DOMException) {
     if (e.name === "PasswordException") {
       return "PDF защищён паролем. Откройте копию без пароля.";
     }

@@ -102,6 +102,7 @@ export function autosave(
   let dirty = false;
   let writing = false;
   let paused = false;
+  let replacing = false;
   let timer = 0;
   let last = "";
   let since = 0;
@@ -137,6 +138,10 @@ export function autosave(
       return;
     }
     const s = api.getAppState();
+    // A stroke in progress changes on each sample. Hash it on completion.
+    if (s.cursorButton === "down" && s.newElement?.type === "freedraw") {
+      return;
+    }
     const key = [
       hashElementsVersion(api.getSceneElements()),
       s.scrollX,
@@ -166,7 +171,7 @@ export function autosave(
     );
   };
   const unload = (e: BeforeUnloadEvent) => {
-    if (!paused && (dirty || writing)) {
+    if (replacing || (!paused && (dirty || writing))) {
       void flush();
       e.preventDefault();
       e.returnValue = true;
@@ -184,6 +189,24 @@ export function autosave(
   track();
   return {
     flush,
+    // Block debounced and pagehide writes during a restore. IndexedDB serializes
+    // this transaction after any already-started write on the same store.
+    replace: async (entries: [string, unknown][]) => {
+      paused = true;
+      replacing = true;
+      win.clearTimeout(timer);
+      try {
+        await setMany(entries, db);
+      } catch (error) {
+        paused = false;
+        if (dirty) {
+          void flush();
+        }
+        throw error;
+      } finally {
+        replacing = false;
+      }
+    },
     stop: () => {
       paused = true;
       off();

@@ -46,15 +46,24 @@ export default defineConfig({
         for (const id of this.getModuleIds()) {
           if (!id.includes("node_modules") || id.startsWith("\0")) continue;
           let dir = dirname(id);
-          while(dir.includes("node_modules")){
-            if (existsSync(resolve(dir,"package.json"))) {
-              dirs.add(relative(resolve(root,".."),dir));
+          while (dir.includes("node_modules")) {
+            if (
+              /(?:^|[\\/])node_modules[\\/](?:@[^\\/]+[\\/])?[^\\/]+$/.test(
+                dir,
+              ) &&
+              existsSync(resolve(dir, "package.json"))
+            ) {
+              dirs.add(relative(resolve(root, ".."), dir));
               break;
             }
-            dir=dirname(dir);
+            dir = dirname(dir);
           }
         }
-        this.emitFile({type:"asset",fileName:"dependencies.json",source:JSON.stringify([...dirs].sort())});
+        this.emitFile({
+          type: "asset",
+          fileName: "dependencies.json",
+          source: JSON.stringify([...dirs].sort()),
+        });
       },
       buildStart() {
         for (const dir of resources) {

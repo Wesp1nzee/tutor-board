@@ -37,6 +37,9 @@ export function usePages(api?: Editor) {
     const refresh = () => {
       timer = 0;
       const s = api.getAppState();
+      if (s.cursorButton === "down" && s.newElement?.type === "freedraw") {
+        return;
+      }
       const pages = allPages(api);
       const active = s.openSidebar?.name === "pages";
       const x = (s.width - (active ? 310 : 0)) / (2 * s.zoom.value) - s.scrollX;
