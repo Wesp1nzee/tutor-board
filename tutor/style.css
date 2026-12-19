@@ -54,3 +54,8 @@ dialog.tb::backdrop{background:#17173357}
 .tb [role=alert]{color:#a63635;margin:10px 20px}
 @media(max-width:850px){.tb-bar{padding:0 8px;gap:5px}.tb-actions button span,.tb-hints{display:none}.tb-bar button{padding:8px}.tb-brand{font-size:15px}}
 @media(max-width:650px){.tb-split{display:block}.tb-thumbs{height:28vh}.tb-welcome h1{font-size:23px}.tb-bottom{flex-wrap:wrap}.tb-bar .tb-brand{font-size:0}.tb-actions{gap:0}}
+.tb-patterns button{flex:1;flex-direction:column;border:1px solid var(--line);font-size:13px;padding:8px}
+.tb-patterns i{width:45px;height:60px;background-color:white;background-size:9px 9px;border:1px solid #dfe1ea}
+.paper-1{background-image:linear-gradient(to right,#cdd5e8 1px,transparent 1px),linear-gradient(#cdd5e8 1px,transparent 1px)}
+.paper-2{background-image:linear-gradient(#cdd5e8 1px,transparent 1px)}
+.paper-3{background-image:radial-gradient(#9babc8 1.1px,transparent 1.1px)}
