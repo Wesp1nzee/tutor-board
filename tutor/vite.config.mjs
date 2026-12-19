@@ -1,8 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import svgr from "vite-plugin-svgr";
-import { resolve } from "node:path";
-import { cpSync } from "node:fs";
+import { resolve, relative, dirname } from "node:path";
+import { cpSync, existsSync } from "node:fs";
 
 const packages = [
   "excalidraw",
@@ -41,6 +41,21 @@ export default defineConfig({
     svgr(),
     {
       name: "pdf-assets",
+      generateBundle() {
+        const dirs = new Set();
+        for (const id of this.getModuleIds()) {
+          if (!id.includes("node_modules") || id.startsWith("\0")) continue;
+          let dir = dirname(id);
+          while(dir.includes("node_modules")){
+            if (existsSync(resolve(dir,"package.json"))) {
+              dirs.add(relative(resolve(root,".."),dir));
+              break;
+            }
+            dir=dirname(dir);
+          }
+        }
+        this.emitFile({type:"asset",fileName:"dependencies.json",source:JSON.stringify([...dirs].sort())});
+      },
       buildStart() {
         for (const dir of resources) {
           cpSync(

@@ -1,0 +1,49 @@
+name: Windows Portable
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      HUSKY: '0'
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.24.0
+      - run: corepack enable
+      - run: yarn install --frozen-lockfile --non-interactive
+      - run: yarn test:typecheck
+      - run: yarn tutor:lint
+      - run: yarn tutor:test
+      - run: yarn playwright install chromium
+      - run: yarn portable
+      - name: Check extracted archive, restart and stop
+        run: |
+          Expand-Archive release/TutorBoard-Portable-Windows-x64.zip 'release/Проверка ZIP'
+          node qa/server.mjs 'release/Проверка ZIP/TutorBoard-Portable'
+      - name: Exercise BAT launchers and lesson workflow
+        run: |
+          $board = (Resolve-Path 'release/Проверка ZIP/TutorBoard-Portable').Path
+          & "$board/Start.bat"
+          if ($LASTEXITCODE) { exit 1 }
+          try {
+            & "$board/Start.bat"
+            if ($LASTEXITCODE) { exit 1 }
+            node qa/lesson.mjs
+            if ($LASTEXITCODE) { throw 'Lesson failed' }
+          } finally {
+            & "$board/Stop.bat"
+            if ($LASTEXITCODE) { throw 'Stop failed' }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TutorBoard-Portable-Windows-x64
+          path: release/TutorBoard-Portable-Windows-x64.zip
+          if-no-files-found: error
